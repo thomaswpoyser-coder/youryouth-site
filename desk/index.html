@@ -50,6 +50,10 @@
   .muted{color:var(--muted)}
   .center-card{max-width:430px;margin:9vh auto 0}
   .signin-note{margin-top:16px;font-size:14px;color:var(--muted)}
+  .oauth-divider{display:flex;align-items:center;gap:12px;margin:20px 0 2px;
+    color:var(--muted);font-size:13px}
+  .oauth-divider::before,.oauth-divider::after{content:"";flex:1;border-top:1px solid var(--line)}
+  .oauth-btn{display:block;width:100%;margin-top:10px;text-align:center}
   header.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;
     padding:6px 0 18px;border-bottom:2px solid var(--gold);margin-bottom:22px}
   header.top .who{font-size:14px;color:var(--muted);text-align:right}
@@ -251,6 +255,11 @@
       </div>
       <p class="msg err" id="si-msg"></p>
     </form>
+    <div class="oauth-divider"><span>or</span></div>
+    <button class="btn secondary oauth-btn" type="button" id="oauth-google">Continue with Google</button>
+    <button class="btn secondary oauth-btn" type="button" id="oauth-facebook">Continue with Facebook</button>
+    <button class="btn secondary oauth-btn" type="button" id="oauth-apple">Continue with Apple</button>
+    <p class="msg err" id="oauth-msg"></p>
     <p style="margin:14px 0 0"><button class="backlink" id="forgot-link" type="button" style="padding:0">Forgot your password?</button></p>
     <div id="reset-request" class="hidden">
       <form id="reset-form">
@@ -1417,6 +1426,28 @@ $('signin-form').addEventListener('submit', async (ev) => {
   // onAuthStateChange picks the session up and routes.
 });
 
+/* ---------- social sign-in ----------
+   The same three providers the apps offer, under the same
+   accounts. Each button hands off to the provider and comes
+   back to this desk (redirectTo); the session arrives in the
+   URL hash, and the arrival check in the recovery-routing
+   section further down marks it as entered — the click here
+   was the entry, exactly as a form submit is — so the return
+   lands in the desk instead of at the welcome-back gate. */
+async function oauthSignIn(provider) {
+  setMsg('oauth-msg', '');
+  const { error } = await client.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: window.location.origin + window.location.pathname },
+  });
+  if (error) {
+    setMsg('oauth-msg', 'That sign-in did not start just now. Check your connection and try again.', 'err');
+  }
+}
+$('oauth-google').addEventListener('click', () => oauthSignIn('google'));
+$('oauth-facebook').addEventListener('click', () => oauthSignIn('facebook'));
+$('oauth-apple').addEventListener('click', () => oauthSignIn('apple'));
+
 /* Forgot password: email a reset link that returns to this desk
    (the redirectTo below), where the recovery handling further
    down takes over. */
@@ -1584,6 +1615,17 @@ $('nogroup-join-form').addEventListener('submit', async (e) => {
    password is saved. A hash carrying an error instead means the
    link was expired or already used. */
 if (/type=recovery/.test(window.location.hash || '')) S.recovery = true;
+/* A social sign-in return carries its session in the hash too;
+   provider_token is the mark of it (an email link never has
+   one). The provider button's click was the entry, so the
+   return is let straight in like a form sign-in rather than
+   stopping at the welcome-back gate — the gate remains for
+   sessions that arrive silently out of storage. */
+if (/access_token=/.test(window.location.hash || '') &&
+    /provider_token=/.test(window.location.hash || '') &&
+    !/type=recovery/.test(window.location.hash || '')) {
+  S.entered = true;
+}
 let linkError = /error(_description)?=/.test(window.location.hash || '');
 /* A sign-out whose server call failed still purged this
    browser and hard-navigated here; the note it stashed is
